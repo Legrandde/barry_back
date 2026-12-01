@@ -1,9 +1,10 @@
-import ipaddress
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, status
 
+from core.client_ip import get_client_ip
 from core.deps import DbSession, get_current_admin
+from core.rate_limit import rate_limit
 from schemas.analytics import AnalyticsSummary, TrackEvent
 from services import analytics as analytics_service
 
@@ -16,39 +17,17 @@ admin_router = APIRouter(
 )
 
 
-def _extract_client_ip(request: Request) -> str:
-    """Extrait l'IP réelle derrière un reverse proxy (Cloudflare, Render, Nginx, Vercel...)."""
-    candidates: list[str] = []
-    if cf_ip := request.headers.get("cf-connecting-ip"):
-        candidates.append(cf_ip.strip())
-    if xff := request.headers.get("x-forwarded-for"):
-        candidates.extend(part.strip() for part in xff.split(",") if part.strip())
-    if real_ip := request.headers.get("x-real-ip"):
-        candidates.append(real_ip.strip())
-    if request.client and request.client.host:
-        candidates.append(request.client.host)
-
-    # Privilégie la première IP publique valide, sinon la première IP valide
-    first_valid = ""
-    for candidate in candidates:
-        try:
-            addr = ipaddress.ip_address(candidate)
-        except ValueError:
-            continue
-        if addr.is_global:
-            return str(addr)
-        if not first_valid:
-            first_valid = str(addr)
-    return first_valid
-
-
-@public_router.post("/track", status_code=status.HTTP_204_NO_CONTENT)
+@public_router.post(
+    "/track",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(rate_limit("track", max_requests=120, window_seconds=60))],
+)
 def track(event: TrackEvent, request: Request, db: DbSession):
     """Enregistre une visite ou une action. Les robots sont ignorés silencieusement."""
     analytics_service.record_event(
         db,
         event,
-        ip=_extract_client_ip(request),
+        ip=get_client_ip(request),
         user_agent=request.headers.get("user-agent", ""),
         origin=request.headers.get("origin"),
         accept_language=request.headers.get("accept-language"),

@@ -2,8 +2,8 @@ from typing import Any
 
 from fastapi import APIRouter, Request, Response
 
+from core.client_ip import get_client_ip
 from core.deps import DbSession
-from routers.analytics import _extract_client_ip
 from schemas.content import SiteContent
 from schemas.project import ProjectRead
 from schemas.sections import SectionKey
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/public", tags=["Site public"])
 
 
 def _visitor_country(request: Request) -> str | None:
-    ip = _extract_client_ip(request)
+    ip = get_client_ip(request)
     loc = geo.locate(ip)
     if loc["country"]:
         return loc["country"]

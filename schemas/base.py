@@ -1,13 +1,18 @@
+import re
 from typing import Annotated, Optional
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, create_model
 from pydantic.alias_generators import to_camel
 
+_DANGEROUS_SCHEMES = ("javascript:", "vbscript:", "data:", "file:")
+# Caractères que les navigateurs ignorent dans un schéma d'URL ("java\tscript:" reste exécuté)
+_IGNORED_URL_CHARS = re.compile(r"[\x00-\x20\x7f]")
+
 
 def _validate_safe_url(value: str) -> str:
-    """Interdit les schémas dangereux (javascript:, vbscript:, data:) dans les liens."""
-    lowered = value.strip().lower()
-    if lowered.startswith(("javascript:", "vbscript:", "data:")):
+    """Interdit les schémas dangereux (javascript:, vbscript:, data:, file:) dans les liens."""
+    normalized = _IGNORED_URL_CHARS.sub("", value).lower()
+    if normalized.startswith(_DANGEROUS_SCHEMES):
         raise ValueError("Schéma d'URL interdit.")
     return value
 
@@ -39,7 +44,7 @@ def partial_model(model: type[CamelModel], name: str) -> type[CamelModel]:
     fields = {}
     for field_name, info in model.model_fields.items():
         annotation = Annotated[(info.annotation, *info.metadata)] if info.metadata else info.annotation
-        fields[field_name] = (Optional[annotation], None)
+        fields[field_name] = (Optional[annotation], None)  # noqa: UP045 (annotation construite dynamiquement)
     return create_model(name, __base__=CamelModel, **fields)
 
 

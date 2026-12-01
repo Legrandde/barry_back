@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints
 
-from schemas.base import CamelModel, LongText, MediaPath, RequiredText, ShortText
+from schemas.base import CamelModel, LongText, MediaPath, RequiredText, SafeUrl, ShortText
 
 
 class SectionKey(StrEnum):
@@ -113,7 +113,7 @@ class HeroSection(CamelModel):
     image: MediaPath = ""
     image_alt: ShortText = ""
     cta_label: RequiredText
-    cta_href: ShortText = "#projets"
+    cta_href: SafeUrl = "#projets"
     availability_badge: ShortText = "Disponible pour nouveaux projets"
     tech_logos: list[ShortText] = Field(
         default_factory=list,
@@ -131,7 +131,7 @@ class AboutSection(CamelModel):
     image_alt: ShortText = ""
     paragraphs: list[LongText] = Field(min_length=1)
     cta_label: RequiredText
-    cta_href: ShortText = "#contact"
+    cta_href: SafeUrl = "#contact"
 
 
 class ServicesSection(CamelModel):
@@ -160,7 +160,9 @@ class StatItem(CamelModel):
     suffix: ShortText = "+"
     label: RequiredText
     icon: StatIcon = "projects"
-    color: ShortText = Field("from-amber-500 to-amber-600", description="Dégradé Tailwind, ex: from-blue-500 to-blue-600")
+    color: ShortText = Field(
+        "from-amber-500 to-amber-600", description="Dégradé Tailwind, ex: from-blue-500 to-blue-600"
+    )
 
 
 class StatsSection(CamelModel):
@@ -243,9 +245,9 @@ class CtaSection(CamelModel):
     highlight_word: ShortText = ""
     description: LongText = ""
     primary_cta_label: RequiredText
-    primary_cta_href: ShortText = "#contact"
+    primary_cta_href: SafeUrl = "#contact"
     secondary_cta_label: ShortText = ""
-    secondary_cta_href: ShortText = ""
+    secondary_cta_href: SafeUrl = ""
     footnote: ShortText = ""
 
 

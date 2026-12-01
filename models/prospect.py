@@ -43,12 +43,12 @@ class Prospect(TimestampMixin, Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), index=True)
 
-    interactions: Mapped[list["ProspectInteraction"]] = relationship(
+    interactions: Mapped[list[ProspectInteraction]] = relationship(
         back_populates="prospect",
         cascade="all, delete-orphan",
         order_by="desc(ProspectInteraction.interaction_date), desc(ProspectInteraction.id)",
     )
-    documents: Mapped[list["ProspectDocument"]] = relationship(
+    documents: Mapped[list[ProspectDocument]] = relationship(
         back_populates="prospect",
         cascade="all, delete-orphan",
         order_by="desc(ProspectDocument.created_at), desc(ProspectDocument.id)",

@@ -24,12 +24,24 @@ from services import geo
 ACTIVE_WINDOW = timedelta(minutes=5)
 
 _BOT_MARKERS = (
-    "bot", "crawl", "spider", "slurp", "headless", "lighthouse", "preview",
-    "curl", "wget", "python-requests", "httpx", "facebookexternalhit", "whatsapp",
+    "bot",
+    "crawl",
+    "spider",
+    "slurp",
+    "headless",
+    "lighthouse",
+    "preview",
+    "curl",
+    "wget",
+    "python-requests",
+    "httpx",
+    "facebookexternalhit",
+    "whatsapp",
 )
 
 
 # --- Analyse du visiteur -------------------------------------------------------------
+
 
 def normalize_ip(raw_ip: str | None) -> str:
     """Nettoie une adresse IP et unifie localhost IPv6 (::1) sur 127.0.0.1."""
@@ -135,6 +147,7 @@ def _resolve_location(
 
 # --- Enregistrement ------------------------------------------------------------------
 
+
 def record_event(
     db: Session,
     event: TrackEvent,
@@ -193,9 +206,7 @@ _is_pageview = AnalyticsEvent.name == PAGEVIEW
 
 
 def _totals(db: Session, since: ColumnElement[bool]) -> PeriodTotals:
-    pageviews, visitors = db.execute(
-        select(func.count(), _visitors).where(since, _is_pageview)
-    ).one()
+    pageviews, visitors = db.execute(select(func.count(), _visitors).where(since, _is_pageview)).one()
     events = db.scalar(select(func.count()).where(since, AnalyticsEvent.name != PAGEVIEW))
     return PeriodTotals(pageviews=pageviews, unique_visitors=visitors, events=events or 0)
 

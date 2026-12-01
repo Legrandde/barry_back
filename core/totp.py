@@ -38,16 +38,25 @@ def totp_at(secret: str, timestamp: float | None = None, *, offset_steps: int = 
     return f"{code:0{TOTP_DIGITS}d}"
 
 
-def verify_totp(secret: str, code: str, *, valid_window: int = 1) -> bool:
-    """Vérifie un code TOTP à 6 chiffres (tolérance ±1 fenêtre de 30 s)."""
+def match_totp_step(secret: str, code: str, *, valid_window: int = 1) -> int | None:
+    """Retourne le compteur TOTP (pas de 30 s) correspondant au code, ou None s'il est invalide.
+
+    Tolérance de ±1 fenêtre. Le compteur permet de refuser la réutilisation d'un même code.
+    """
     cleaned = code.strip().replace(" ", "")
     if not (len(cleaned) == TOTP_DIGITS and cleaned.isdigit()):
-        return False
+        return None
     now = time.time()
-    for step in range(-valid_window, valid_window + 1):
-        if hmac.compare_digest(totp_at(secret, now, offset_steps=step), cleaned):
-            return True
-    return False
+    base_step = int(now // TOTP_PERIOD)
+    for offset in range(-valid_window, valid_window + 1):
+        if hmac.compare_digest(totp_at(secret, now, offset_steps=offset), cleaned):
+            return base_step + offset
+    return None
+
+
+def verify_totp(secret: str, code: str, *, valid_window: int = 1) -> bool:
+    """Vérifie un code TOTP à 6 chiffres (tolérance ±1 fenêtre de 30 s)."""
+    return match_totp_step(secret, code, valid_window=valid_window) is not None
 
 
 def build_otpauth_uri(secret: str, username: str, issuer: str = TOTP_ISSUER) -> str:

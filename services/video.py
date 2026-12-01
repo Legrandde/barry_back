@@ -28,24 +28,44 @@ def ffmpeg_executable() -> str | None:
 def _scale_filter(max_dimension: int) -> str:
     """Réduit le plus petit côté à max_dimension sans jamais agrandir (dimensions paires pour H.264)."""
     side = f"trunc(min({max_dimension},{{}})/2)*2"
-    return (
-        f"scale=w='if(gte(iw,ih),-2,{side.format('iw')})'"
-        f":h='if(gte(iw,ih),{side.format('ih')},-2)'"
-    )
+    return f"scale=w='if(gte(iw,ih),-2,{side.format('iw')})':h='if(gte(iw,ih),{side.format('ih')},-2)'"
 
 
 def _codec_args(extension: str) -> list[str]:
     if extension == ".webm":
         return [
-            "-c:v", "libvpx-vp9", "-crf", "36", "-b:v", "0", "-row-mt", "1",
-            "-deadline", "good", "-cpu-used", "4",
-            "-c:a", "libopus", "-b:a", "96k",
+            "-c:v",
+            "libvpx-vp9",
+            "-crf",
+            "36",
+            "-b:v",
+            "0",
+            "-row-mt",
+            "1",
+            "-deadline",
+            "good",
+            "-cpu-used",
+            "4",
+            "-c:a",
+            "libopus",
+            "-b:a",
+            "96k",
         ]
     return [
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", str(settings.video_crf),
-        "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "128k",
-        "-movflags", "+faststart",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        str(settings.video_crf),
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-movflags",
+        "+faststart",
     ]
 
 
@@ -62,9 +82,15 @@ def compress_video(source: Path) -> Path | None:
 
     target = source.with_name(f"{source.stem}.compressing{source.suffix}")
     command = [
-        executable, "-hide_banner", "-loglevel", "error", "-y",
-        "-i", str(source),
-        "-vf", _scale_filter(settings.video_max_dimension),
+        executable,
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-i",
+        str(source),
+        "-vf",
+        _scale_filter(settings.video_max_dimension),
         *_codec_args(source.suffix.lower()),
         str(target),
     ]

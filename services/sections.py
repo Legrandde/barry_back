@@ -48,9 +48,7 @@ def get_visible_content(db: Session, key: SectionKey) -> CamelModel:
 
 def visibility_map(db: Session) -> dict[str, bool]:
     return {
-        section.key: section.is_visible
-        for section in list_sections(db)
-        if SectionKey(section.key) in HIDEABLE_SECTIONS
+        section.key: section.is_visible for section in list_sections(db) if SectionKey(section.key) in HIDEABLE_SECTIONS
     }
 
 

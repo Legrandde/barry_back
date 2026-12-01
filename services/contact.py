@@ -16,16 +16,11 @@ def create_message(db: Session, data: ContactMessageCreate) -> None:
 
 def list_messages(db: Session) -> list[ContactMessage]:
     """Les plus récents d'abord."""
-    return list(
-        db.scalars(select(ContactMessage).order_by(ContactMessage.created_at.desc(), ContactMessage.id.desc()))
-    )
+    return list(db.scalars(select(ContactMessage).order_by(ContactMessage.created_at.desc(), ContactMessage.id.desc())))
 
 
 def count_unread(db: Session) -> int:
-    return (
-        db.scalar(select(func.count()).select_from(ContactMessage).where(ContactMessage.is_read.is_(False)))
-        or 0
-    )
+    return db.scalar(select(func.count()).select_from(ContactMessage).where(ContactMessage.is_read.is_(False))) or 0
 
 
 def _get(db: Session, message_id: int) -> ContactMessage:

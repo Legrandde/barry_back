@@ -24,3 +24,6 @@ data/*.mmdb.part
 # IDE
 .idea/
 .vscode/
+
+# Fichiers privés (documents du CRM)
+private/

@@ -69,9 +69,7 @@ def get_site_content(db: Session, *, visitor_country: str | None = None) -> Site
     site_data = _section(db, SectionKey.SITE)
     contact_data = _section(db, SectionKey.CONTACT)
     cta_data = _section(db, SectionKey.CTA)
-    site_data, contact_data, cta_data = _apply_visitor_localization(
-        site_data, contact_data, cta_data, visitor_country
-    )
+    site_data, contact_data, cta_data = _apply_visitor_localization(site_data, contact_data, cta_data, visitor_country)
 
     return SiteContent(
         visibility=sections_service.visibility_map(db),

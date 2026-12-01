@@ -14,13 +14,30 @@ uv run uvicorn main:app --reload
 - Au premier démarrage, la base SQLite (`cms.db`) est créée et remplie avec tout le contenu actuel du portfolio d'Alhassane Barry, et le compte admin est créé à partir de `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
 - Créer ou réinitialiser un compte admin en CLI : `uv run python -m db.create_admin`
 - Tests : `uv run pytest`
+- Lint et formatage : `uvx ruff check .` puis `uvx ruff format .`
+
+## Migrations de base de données (Alembic)
+
+Les migrations en attente sont appliquées automatiquement au démarrage de l'API. Une base créée
+avant Alembic est reconnue, mise à niveau puis marquée au schéma initial, sans perte de données.
+
+Après toute modification d'un modèle (`models/`) :
+
+```bash
+uv run alembic revision --autogenerate -m "ajoute le champ X"   # génère migrations/versions/...
+# relire le fichier généré (ex. booléens : server_default=sa.false(), pas sa.text('0'))
+uv run alembic upgrade head                                     # applique en local
+```
+
+Le test `tests/test_migrations.py` échoue si un modèle a changé sans migration.
 
 ## Architecture
 
 ```
 main.py      application, CORS, gestion des erreurs, montage de /media
-core/        configuration (.env), sécurité (hash scrypt, JWT), dépendances (admin connecté)
+core/        configuration (.env), sécurité (hash scrypt, JWT, TOTP, IP client), limites de débit
 db/          moteur SQLAlchemy, initialisation et contenu initial (seed_data.py)
+migrations/  migrations Alembic du schéma
 models/      tables SQLAlchemy
 schemas/     schémas Pydantic (JSON en camelCase, comme les types TypeScript du front)
 services/    logique métier (sections, collections, médias + compression vidéo, contact, analytics)

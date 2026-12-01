@@ -58,12 +58,13 @@ def create_access_token(subject: str, token_version: int = 0) -> tuple[str, int]
     return token, expires_in
 
 
-def create_2fa_challenge_token(subject: str) -> str:
+def create_2fa_challenge_token(subject: str, token_version: int = 0) -> str:
     """Token temporaire (5 min) utilisable uniquement pour valider le code 2FA."""
     now = datetime.now(UTC)
     payload = {
         "sub": subject,
         "scope": "2fa",
+        "ver": token_version,
         "iat": now,
         "exp": now + timedelta(seconds=_TWO_FACTOR_EXPIRE_SECONDS),
     }
@@ -85,12 +86,16 @@ def decode_access_token(token: str) -> tuple[str, int] | None:
     return sub, int(ver) if isinstance(ver, int) else 0
 
 
-def decode_2fa_challenge_token(token: str) -> str | None:
-    """Retourne le username si le token est un challenge 2FA valide."""
+def decode_2fa_challenge_token(token: str) -> tuple[str, int] | None:
+    """Retourne (username, token_version) si le token est un challenge 2FA valide."""
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
     except jwt.PyJWTError:
         return None
     if payload.get("scope") != "2fa":
         return None
-    return payload.get("sub")
+    sub = payload.get("sub")
+    ver = payload.get("ver", 0)
+    if not isinstance(sub, str):
+        return None
+    return sub, ver if isinstance(ver, int) else 0

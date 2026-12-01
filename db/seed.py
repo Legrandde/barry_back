@@ -11,7 +11,6 @@ from sqlalchemy import delete, func, select
 
 import models  # noqa: F401
 from core.config import settings
-from db import seed_data
 from db.base import Base
 from db.init_db import add_missing_columns, seed_content
 from db.session import SessionLocal, engine

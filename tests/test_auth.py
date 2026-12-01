@@ -1,3 +1,5 @@
+import pytest
+
 from tests.conftest import ADMIN_CREDENTIALS
 
 
@@ -35,8 +37,7 @@ def test_change_password(client, auth_headers):
 
     assert client.post("/api/auth/login", data=ADMIN_CREDENTIALS).status_code == 401
     assert (
-        client.post("/api/auth/login", data={"username": "admin", "password": "new-secure-password"}).status_code
-        == 200
+        client.post("/api/auth/login", data={"username": "admin", "password": "new-secure-password"}).status_code == 200
     )
 
 
@@ -57,8 +58,35 @@ def test_change_username_returns_new_token(client, auth_headers):
     assert me.json()["username"] == "barry_admin"
 
 
-def test_two_factor_auth_full_lifecycle(client, auth_headers):
+class _FakeClock:
+    """Horloge figée pour la TOTP : chaque code doit appartenir à un pas de 30 s différent."""
+
+    def __init__(self, start: float = 1_800_000_000.0):
+        self.now = start
+
+    def time(self) -> float:
+        return self.now
+
+    def advance_step(self) -> None:
+        self.now += 30
+
+
+@pytest.fixture
+def totp_clock(monkeypatch):
+    import types
+
+    import core.totp
+
+    clock = _FakeClock()
+    monkeypatch.setattr(core.totp, "time", types.SimpleNamespace(time=clock.time))
+    return clock
+
+
+def test_two_factor_auth_full_lifecycle(client, auth_headers, totp_clock):
     from core.totp import totp_at
+
+    def code(secret: str) -> str:
+        return totp_at(secret, totp_clock.now)
 
     # Initialement désactivée
     assert client.get("/api/auth/me", headers=auth_headers).json()["totpEnabled"] is False
@@ -73,7 +101,7 @@ def test_two_factor_auth_full_lifecycle(client, auth_headers):
     assert client.post("/api/auth/2fa/enable", json={"code": "000000"}, headers=auth_headers).status_code == 422
 
     # Bon code active la 2FA
-    assert client.post("/api/auth/2fa/enable", json={"code": totp_at(secret)}, headers=auth_headers).status_code == 204
+    assert client.post("/api/auth/2fa/enable", json={"code": code(secret)}, headers=auth_headers).status_code == 204
     assert client.get("/api/auth/me", headers=auth_headers).json()["totpEnabled"] is True
 
     # Connexion demande désormais la 2FA et ne donne pas d'access_token
@@ -87,20 +115,33 @@ def test_two_factor_auth_full_lifecycle(client, auth_headers):
     # Le challenge_token ne peut PAS accéder aux routes admin
     assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {body['challenge_token']}"}).status_code == 401
 
-    # Validation étape 2 avec le code TOTP -> vrai access_token
+    # Le code déjà utilisé pour l'activation ne peut pas être rejoué
+    replay = client.post(
+        "/api/auth/verify-2fa",
+        json={"challengeToken": body["challenge_token"], "code": code(secret)},
+    )
+    assert replay.status_code == 422
+
+    # Validation étape 2 avec un nouveau code TOTP -> vrai access_token
+    totp_clock.advance_step()
     step2 = client.post(
         "/api/auth/verify-2fa",
-        json={"challengeToken": body["challenge_token"], "code": totp_at(secret)},
+        json={"challengeToken": body["challenge_token"], "code": code(secret)},
     )
     assert step2.status_code == 200
     final_token = step2.json()["access_token"]
     assert final_token
     assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {final_token}"}).status_code == 200
 
+    # Une 2FA active ne peut pas être réinitialisée avec un simple token (il faut la désactiver)
+    final_headers = {"Authorization": f"Bearer {final_token}"}
+    assert client.post("/api/auth/2fa/setup", headers=final_headers).status_code == 409
+
     # Désactivation de la 2FA
+    totp_clock.advance_step()
     dis = client.post(
         "/api/auth/2fa/disable",
-        json={"currentPassword": "test-password", "code": totp_at(secret)},
+        json={"currentPassword": "test-password", "code": code(secret)},
         headers={"Authorization": f"Bearer {final_token}"},
     )
     assert dis.status_code == 204
@@ -134,3 +175,49 @@ def test_security_hardening_jwt_revocation_headers_and_rate_limit(client, auth_h
         assert attempt.status_code == 401
     blocked = client.post("/api/auth/login", data={"username": "admin", "password": "wrong"})
     assert blocked.status_code == 429
+
+
+def test_verify_2fa_is_limited_per_account(client, auth_headers, totp_clock):
+    """Changer d'IP (X-Forwarded-For) ne permet pas de deviner le code 2FA plus vite."""
+    from core.totp import totp_at
+
+    secret = client.post("/api/auth/2fa/setup", headers=auth_headers).json()["secret"]
+    enable = client.post("/api/auth/2fa/enable", json={"code": totp_at(secret, totp_clock.now)}, headers=auth_headers)
+    assert enable.status_code == 204
+    challenge = client.post("/api/auth/login", data=ADMIN_CREDENTIALS).json()["challenge_token"]
+
+    statuses = [
+        client.post(
+            "/api/auth/verify-2fa",
+            json={"challengeToken": challenge, "code": "000000"},
+            headers={"X-Forwarded-For": f"203.0.113.{i}"},
+        ).status_code
+        for i in range(6)
+    ]
+    assert statuses[:5] == [422] * 5
+    assert statuses[5] == 429
+
+
+def test_rate_limit_ignores_spoofed_forwarded_for(client, monkeypatch):
+    """Seule l'entrée ajoutée par notre proxy compte : le début de X-Forwarded-For est ignoré."""
+    from core.config import settings
+
+    monkeypatch.setattr(settings, "trusted_proxy_count", 1)
+    statuses = [
+        client.post(
+            "/api/auth/login",
+            data={"username": "admin", "password": "wrong"},
+            headers={"X-Forwarded-For": f"198.51.100.{i}, 192.0.2.10"},
+        ).status_code
+        for i in range(11)
+    ]
+    assert statuses[:10] == [401] * 10
+    assert statuses[10] == 429
+
+
+def test_safe_url_rejects_obfuscated_javascript(client, auth_headers):
+    for href in ("java\tscript:alert(1)", " JaVaScRiPt:alert(1)", "java\nscript:alert(1)"):
+        res = client.patch("/api/admin/sections/hero", json={"ctaHref": href}, headers=auth_headers)
+        assert res.status_code == 422, href
+    ok = client.patch("/api/admin/sections/hero", json={"ctaHref": "#projets"}, headers=auth_headers)
+    assert ok.status_code == 200

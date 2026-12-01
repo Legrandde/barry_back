@@ -83,7 +83,17 @@ def test_prospects_full_crud_interactions_documents_and_stats(client, auth_heade
     )
     assert good_doc.status_code == 201
     doc_id = good_doc.json()["id"]
-    assert good_doc.json()["url"].endswith(".pdf")
+    doc = good_doc.json()
+    assert doc["url"].endswith(f"/api/admin/prospects/{pid}/documents/{doc_id}/file")
+
+    # Le document est privé : absent du dossier public /media, téléchargeable seulement authentifié
+    assert client.get(f"/media/prospects/{doc['filename']}").status_code == 404
+    assert client.get(f"/api/admin/prospects/{pid}/documents/{doc_id}/file").status_code == 401
+    download = client.get(f"/api/admin/prospects/{pid}/documents/{doc_id}/file", headers=auth_headers)
+    assert download.status_code == 200
+    assert download.content == b"%PDF-1.4\n%test content"
+    assert "attachment" in download.headers["content-disposition"]
+    assert download.headers["cache-control"] == "private, no-store"
 
     # 6. Filtrage, recherche et archivage
     found = client.get("/api/admin/prospects?search=Wave&priority=haute", headers=auth_headers).json()

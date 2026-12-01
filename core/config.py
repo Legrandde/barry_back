@@ -14,9 +14,7 @@ DEFAULT_ADMIN_PASSWORD = "admin1234"
 class Settings(BaseSettings):
     """Configuration chargée depuis les variables d'environnement (ou le fichier .env)."""
 
-    model_config = SettingsConfigDict(
-        env_file=BASE_DIR / ".env", env_file_encoding="utf-8", extra="ignore"
-    )
+    model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
 
     app_name: str = "Alhassane Barry — Portfolio CMS API"
     environment: str = "development"
@@ -39,7 +37,13 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5174",
     ]
 
+    # Nombre de reverse proxies de confiance devant l'API (Render = 1). 0 = connexion directe.
+    # Sert à lire la vraie IP du client dans X-Forwarded-For sans pouvoir être falsifié.
+    trusted_proxy_count: int = 0
+
     media_dir: Path = BASE_DIR / "media"
+    # Fichiers privés (documents du CRM) : jamais servis publiquement, uniquement via l'API authentifiée
+    private_dir: Path = BASE_DIR / "private"
     media_url_path: str = "/media"
     # URL publique de l'API (ex: https://api.barryalhassane.com) pour construire les liens des médias.
     # Si vide, l'URL de la requête est utilisée.
@@ -84,8 +88,8 @@ class Settings(BaseSettings):
 
     def insecure_defaults(self) -> list[str]:
         problems = []
-        if self.secret_key in (DEFAULT_SECRET_KEY, "change-me"):
-            problems.append("SECRET_KEY")
+        if self.secret_key in (DEFAULT_SECRET_KEY, "change-me") or len(self.secret_key) < 32:
+            problems.append("SECRET_KEY (32 caractères minimum)")
         if self.admin_password in (DEFAULT_ADMIN_PASSWORD, "change-me"):
             problems.append("ADMIN_PASSWORD")
         return problems

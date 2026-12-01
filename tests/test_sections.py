@@ -2,7 +2,22 @@ def test_list_and_patch_section(client, auth_headers):
     res = client.get("/api/admin/sections", headers=auth_headers)
     assert res.status_code == 200
     keys = {item["key"] for item in res.json()}
-    assert {"site", "theme", "hero", "about", "services", "skills", "stats", "parcours", "formation", "process", "projects", "testimonials", "contact", "cta"} == keys
+    assert {
+        "site",
+        "theme",
+        "hero",
+        "about",
+        "services",
+        "skills",
+        "stats",
+        "parcours",
+        "formation",
+        "process",
+        "projects",
+        "testimonials",
+        "contact",
+        "cta",
+    } == keys
 
     patched = client.patch(
         "/api/admin/sections/hero",

@@ -57,9 +57,7 @@ class CollectionService[M: Base]:
     def reorder(self, db: Session, ids: list[int]) -> list[M]:
         items = {item.id: item for item in self.list(db)}
         if len(ids) != len(set(ids)) or set(ids) != set(items):
-            raise InvalidDataError(
-                "La liste doit contenir exactement une fois chaque identifiant existant."
-            )
+            raise InvalidDataError("La liste doit contenir exactement une fois chaque identifiant existant.")
         for position, item_id in enumerate(ids):
             items[item_id].position = position
         db.commit()
@@ -81,9 +79,7 @@ def slugify(text: str) -> str:
 
 class ProjectService(CollectionService[Project]):
     def get_published_by_slug(self, db: Session, slug: str) -> Project:
-        project = db.scalar(
-            select(Project).where(Project.slug == slug, Project.is_published.is_(True))
-        )
+        project = db.scalar(select(Project).where(Project.slug == slug, Project.is_published.is_(True)))
         if project is None:
             raise NotFoundError(f"Projet « {slug} » introuvable.")
         return project

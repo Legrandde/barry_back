@@ -5,6 +5,7 @@ description = "API FastAPI du mini CMS du portfolio d'Alhassane Barry"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "alembic>=1.16",
     "fastapi>=0.143.0",
     "imageio-ffmpeg>=0.6.0",
     "maxminddb>=2.6.0",
@@ -25,3 +26,13 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# Longueur gérée par `ruff format` ; seules les longues chaînes de texte dépassent
+ignore = ["E501"]

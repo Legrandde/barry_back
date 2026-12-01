@@ -130,8 +130,7 @@ SECTIONS: dict[SectionKey, dict] = {
                 "number": "01",
                 "title": "Analyse & Conception",
                 "description": (
-                    "Je commence par comprendre vos besoins, analyser votre marché et concevoir "
-                    "une solution adaptée."
+                    "Je commence par comprendre vos besoins, analyser votre marché et concevoir une solution adaptée."
                 ),
                 "icon": "search",
             },
@@ -139,8 +138,7 @@ SECTIONS: dict[SectionKey, dict] = {
                 "number": "02",
                 "title": "Planification",
                 "description": (
-                    "Élaboration d'un plan détaillé avec des jalons clairs et un calendrier réaliste "
-                    "pour le projet."
+                    "Élaboration d'un plan détaillé avec des jalons clairs et un calendrier réaliste pour le projet."
                 ),
                 "icon": "lightbulb",
             },
@@ -148,8 +146,7 @@ SECTIONS: dict[SectionKey, dict] = {
                 "number": "03",
                 "title": "Développement",
                 "description": (
-                    "Création de la solution avec un code propre, maintenable et suivant les "
-                    "meilleures pratiques."
+                    "Création de la solution avec un code propre, maintenable et suivant les meilleures pratiques."
                 ),
                 "icon": "code",
             },
@@ -157,8 +154,7 @@ SECTIONS: dict[SectionKey, dict] = {
                 "number": "04",
                 "title": "Tests & Déploiement",
                 "description": (
-                    "Tests approfondis, optimisation des performances et déploiement sur les "
-                    "plateformes cibles."
+                    "Tests approfondis, optimisation des performances et déploiement sur les plateformes cibles."
                 ),
                 "icon": "rocket",
             },
@@ -166,8 +162,7 @@ SECTIONS: dict[SectionKey, dict] = {
                 "number": "05",
                 "title": "Support & Maintenance",
                 "description": (
-                    "Accompagnement continu, maintenance et améliorations pour garantir la pérennité "
-                    "de votre projet."
+                    "Accompagnement continu, maintenance et améliorations pour garantir la pérennité de votre projet."
                 ),
                 "icon": "check",
             },
@@ -296,9 +291,7 @@ EXPERIENCES: list[dict] = [
         "title": "Stagiaire en réseau informatique et multimédia",
         "company": "Tout en Génie Informatique (TGI)",
         "period": "Mai 2025 - Juin 2025",
-        "description": (
-            "Mise en place de serveur DHCP, Windows Server, et déploiement d'un réseau d'entreprise."
-        ),
+        "description": ("Mise en place de serveur DHCP, Windows Server, et déploiement d'un réseau d'entreprise."),
         "technologies": ["Rufus", "DHCP", "VMware Workstation 17"],
     },
     {
@@ -395,9 +388,7 @@ PROJECTS: list[dict] = [
     {
         "slug": "gestion-de-bibliotheque-desktop",
         "title": "Application Desktop Gestion de Bibliothèque",
-        "description": (
-            "Logiciel desktop pour gérer les livres, emprunts, retours et membres d'une bibliothèque."
-        ),
+        "description": ("Logiciel desktop pour gérer les livres, emprunts, retours et membres d'une bibliothèque."),
         "main_image": "afrilib/banner.png",
         "images": [
             "afrilib/1.png",
@@ -413,9 +404,7 @@ PROJECTS: list[dict] = [
     {
         "slug": "guesthub-reservation-restaurant-hotel",
         "title": "Application Mobile Réservation Restaurant & Hôtel",
-        "description": (
-            "Application mobile pour réserver des restaurants et hôtels avec paiement en ligne."
-        ),
+        "description": ("Application mobile pour réserver des restaurants et hôtels avec paiement en ligne."),
         "main_image": "guesthub/banner.png",
         "images": [],
         "type": "mobile",
@@ -429,8 +418,7 @@ PROJECTS: list[dict] = [
         "slug": "teranga-palace",
         "title": "Teranga Palace",
         "description": (
-            "Site web vitrine pour l'hôtel Teranga Palace avec informations sur les chambres "
-            "et réservation en ligne."
+            "Site web vitrine pour l'hôtel Teranga Palace avec informations sur les chambres et réservation en ligne."
         ),
         "main_image": "teranga/terangaBanner.png",
         "images": [

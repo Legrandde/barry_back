@@ -81,9 +81,7 @@ def save_upload(db: Session, stream: BinaryIO, original_name: str, content_type:
             while chunk := stream.read(_CHUNK_SIZE):
                 size += len(chunk)
                 if size > max_bytes:
-                    raise PayloadTooLargeError(
-                        f"Fichier trop volumineux (maximum {max_mb} Mo)."
-                    )
+                    raise PayloadTooLargeError(f"Fichier trop volumineux (maximum {max_mb} Mo).")
                 out.write(chunk)
     except BaseException:
         destination.unlink(missing_ok=True)

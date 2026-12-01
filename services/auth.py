@@ -2,10 +2,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from core.security import hash_password, verify_password
-from core.totp import build_otpauth_uri, generate_secret, verify_totp
+from core.totp import build_otpauth_uri, generate_secret, match_totp_step
 from models import Admin
 from services.exceptions import ConflictError, InvalidDataError
-
 
 _DUMMY_HASH = hash_password("timing-padding-placeholder-not-used")
 
@@ -39,11 +38,29 @@ def change_username(db: Session, admin: Admin, current_password: str, new_userna
     db.commit()
 
 
+def _consume_totp(admin: Admin, code: str) -> bool:
+    """Valide le code et le marque comme utilisé (refuse un code déjà consommé)."""
+    if not admin.totp_secret:
+        return False
+    step = match_totp_step(admin.totp_secret, code)
+    if step is None or (admin.totp_last_step is not None and step <= admin.totp_last_step):
+        return False
+    admin.totp_last_step = step
+    return True
+
+
 def setup_2fa(db: Session, admin: Admin) -> tuple[str, str]:
-    """Génère un secret TOTP en attente de confirmation."""
+    """Génère un secret TOTP en attente de confirmation.
+
+    Refusé si la 2FA est déjà active : sinon un simple token d'accès volé suffirait à la
+    désactiver. Il faut d'abord la désactiver (mot de passe + code).
+    """
+    if admin.totp_enabled:
+        raise ConflictError("La 2FA est déjà active. Désactivez-la avant de la reconfigurer.")
     secret = generate_secret()
     admin.totp_secret = secret
     admin.totp_enabled = False
+    admin.totp_last_step = None
     db.commit()
     return secret, build_otpauth_uri(secret, admin.username)
 
@@ -51,7 +68,7 @@ def setup_2fa(db: Session, admin: Admin) -> tuple[str, str]:
 def enable_2fa(db: Session, admin: Admin, code: str) -> None:
     if not admin.totp_secret:
         raise InvalidDataError("Veuillez d'abord initialiser la configuration 2FA.")
-    if not verify_totp(admin.totp_secret, code):
+    if not _consume_totp(admin, code):
         raise InvalidDataError("Code d'authentification invalide ou expiré.")
     admin.totp_enabled = True
     db.commit()
@@ -60,19 +77,21 @@ def enable_2fa(db: Session, admin: Admin, code: str) -> None:
 def disable_2fa(db: Session, admin: Admin, current_password: str, code: str) -> None:
     if not verify_password(current_password, admin.hashed_password):
         raise InvalidDataError("Le mot de passe actuel est incorrect.")
-    if admin.totp_enabled and admin.totp_secret and not verify_totp(admin.totp_secret, code):
+    if admin.totp_enabled and not _consume_totp(admin, code):
         raise InvalidDataError("Code 2FA invalide.")
     admin.totp_enabled = False
     admin.totp_secret = None
+    admin.totp_last_step = None
     db.commit()
 
 
-def verify_2fa_for_username(db: Session, username: str, code: str) -> Admin:
+def verify_2fa_for_username(db: Session, username: str, token_version: int, code: str) -> Admin:
     admin = db.scalar(select(Admin).where(Admin.username == username))
-    if admin is None or not admin.totp_enabled or not admin.totp_secret:
+    if admin is None or not admin.totp_enabled or admin.token_version != token_version:
         raise InvalidDataError("Session 2FA invalide.")
-    if not verify_totp(admin.totp_secret, code):
+    if not _consume_totp(admin, code):
         raise InvalidDataError("Code 2FA invalide ou expiré.")
+    db.commit()
     return admin
 
 

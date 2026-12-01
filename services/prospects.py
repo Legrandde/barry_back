@@ -68,9 +68,31 @@ def _matches_doc_signature(content_type: str, head: bytes) -> bool:
     return False
 
 
-def build_document_url(filename: str, base_url: str) -> str:
+def documents_dir() -> Path:
+    """Dossier privé des pièces jointes : jamais exposé par le montage statique /media."""
+    return settings.private_dir / _PROSPECT_DOCS_SUBDIR
+
+
+def build_document_url(prospect_id: int, doc_id: int, base_url: str) -> str:
+    """URL de téléchargement authentifié (requiert le header Authorization de l'admin)."""
     base = (settings.public_base_url or base_url).rstrip("/")
-    return f"{base}{settings.media_url_path}/{_PROSPECT_DOCS_SUBDIR}/{filename}"
+    return f"{base}/api/admin/prospects/{prospect_id}/documents/{doc_id}/file"
+
+
+def migrate_legacy_documents() -> None:
+    """Déplace les documents autrefois stockés dans /media/prospects (publics) vers le dossier privé."""
+    legacy = settings.media_dir / _PROSPECT_DOCS_SUBDIR
+    if not legacy.is_dir():
+        return
+    target = documents_dir()
+    target.mkdir(parents=True, exist_ok=True)
+    for file in legacy.iterdir():
+        if file.is_file():
+            file.replace(target / file.name)
+    try:
+        legacy.rmdir()
+    except OSError:
+        pass
 
 
 def list_prospects(
@@ -108,7 +130,9 @@ def list_prospects(
     if sort == "created_at":
         query = query.order_by(Prospect.created_at.desc(), Prospect.id.desc())
     elif sort == "next_follow_up_date":
-        query = query.order_by(Prospect.next_follow_up_date.is_(None), Prospect.next_follow_up_date.asc(), Prospect.id.desc())
+        query = query.order_by(
+            Prospect.next_follow_up_date.is_(None), Prospect.next_follow_up_date.asc(), Prospect.id.desc()
+        )
     else:
         query = query.order_by(Prospect.updated_at.desc(), Prospect.id.desc())
 
@@ -138,23 +162,21 @@ def get_stats(db: Session) -> dict[str, int]:
     )
     propositions_envoyees = (
         db.scalar(
-            select(func.count())
-            .select_from(Prospect)
-            .where(active_filter, Prospect.status == "proposition_envoyee")
+            select(func.count()).select_from(Prospect).where(active_filter, Prospect.status == "proposition_envoyee")
         )
         or 0
     )
-    gagnes = (
-        db.scalar(
-            select(func.count())
-            .select_from(Prospect)
-            .where(active_filter, Prospect.status == "gagne")
-        )
-        or 0
-    )
+    gagnes = db.scalar(select(func.count()).select_from(Prospect).where(active_filter, Prospect.status == "gagne")) or 0
     archived = db.scalar(select(func.count()).select_from(Prospect).where(Prospect.is_archived.is_(True))) or 0
 
-    open_statuses = ("a_prospecter", "a_contacter", "contacte", "en_discussion", "proposition_envoyee", "en_negociation")
+    open_statuses = (
+        "a_prospecter",
+        "a_contacter",
+        "contacte",
+        "en_discussion",
+        "proposition_envoyee",
+        "en_negociation",
+    )
     overdue_follow_ups = (
         db.scalar(
             select(func.count())
@@ -255,7 +277,7 @@ def update_prospect(db: Session, prospect_id: int, payload: ProspectUpdate) -> P
 
 def delete_prospect(db: Session, prospect_id: int) -> None:
     prospect = get_prospect(db, prospect_id)
-    docs_dir = settings.media_dir / _PROSPECT_DOCS_SUBDIR
+    docs_dir = documents_dir()
     for doc in prospect.documents:
         (docs_dir / doc.filename).unlink(missing_ok=True)
     db.delete(prospect)
@@ -319,7 +341,7 @@ def upload_document(
         raise UnsupportedMediaError("Le contenu du fichier ne correspond pas au format déclaré.")
 
     max_bytes = settings.max_upload_size_mb * 1024 * 1024
-    docs_dir = settings.media_dir / _PROSPECT_DOCS_SUBDIR
+    docs_dir = documents_dir()
     docs_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid.uuid4().hex}{extension}"
     destination = docs_dir / filename
@@ -350,7 +372,7 @@ def upload_document(
     return doc
 
 
-def delete_document(db: Session, prospect_id: int, doc_id: int) -> None:
+def get_document(db: Session, prospect_id: int, doc_id: int) -> ProspectDocument:
     doc = db.scalar(
         select(ProspectDocument).where(
             ProspectDocument.id == doc_id,
@@ -359,6 +381,19 @@ def delete_document(db: Session, prospect_id: int, doc_id: int) -> None:
     )
     if doc is None:
         raise NotFoundError(f"Document introuvable (id={doc_id}).")
-    (settings.media_dir / _PROSPECT_DOCS_SUBDIR / doc.filename).unlink(missing_ok=True)
+    return doc
+
+
+def get_document_path(db: Session, prospect_id: int, doc_id: int) -> tuple[ProspectDocument, Path]:
+    doc = get_document(db, prospect_id, doc_id)
+    path = documents_dir() / doc.filename
+    if not path.is_file():
+        raise NotFoundError("Le fichier de ce document est introuvable sur le serveur.")
+    return doc, path
+
+
+def delete_document(db: Session, prospect_id: int, doc_id: int) -> None:
+    doc = get_document(db, prospect_id, doc_id)
+    (documents_dir() / doc.filename).unlink(missing_ok=True)
     db.delete(doc)
     db.commit()

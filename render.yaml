@@ -12,6 +12,10 @@ services:
         generateValue: true
       - key: TRUSTED_PROXY_COUNT
         value: "1"
+      # Cookie de session cross-site (vercel.app / onrender.com), valeur par défaut en production.
+      # Passer à "lax" une fois site et API sur le même domaine (ex. monsite.com + api.monsite.com).
+      - key: AUTH_COOKIE_SAMESITE
+        value: none
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "720"
       - key: ADMIN_USERNAME

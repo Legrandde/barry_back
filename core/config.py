@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     secret_key: str = DEFAULT_SECRET_KEY
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 12
+
+    # Session admin : cookie httpOnly (inaccessible au JavaScript, donc à une faille XSS).
+    # - "lax"  : site et API sur le même domaine (ex. monsite.com + api.monsite.com) — recommandé.
+    # - "none" : domaines différents (ex. *.vercel.app + *.onrender.com) ; le cookie est alors
+    #            partitionné (CHIPS) pour rester accepté par les navigateurs qui bloquent les cookies tiers.
+    auth_cookie_name: str = "barry_admin_session"
+    # Non défini : "none" en production (fonctionne dans les deux cas), "lax" en local.
+    auth_cookie_samesite: Literal["lax", "strict", "none"] | None = None
 
     # Compte admin créé au premier démarrage s'il n'existe aucun admin
     admin_username: str = "admin"
@@ -82,9 +90,26 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
+    @field_validator("cors_origins")
+    @classmethod
+    def forbid_wildcard_origin(cls, value: list[str]) -> list[str]:
+        # Le cookie de session est envoyé aux origines autorisées : un joker les autoriserait toutes.
+        if "*" in value:
+            raise ValueError("CORS_ORIGINS ne peut pas contenir '*' : listez les origines du site.")
+        return value
+
     @property
     def is_production(self) -> bool:
         return self.environment.lower() == "production"
+
+    @property
+    def cookie_samesite(self) -> Literal["lax", "strict", "none"]:
+        return self.auth_cookie_samesite or ("none" if self.is_production else "lax")
+
+    @property
+    def auth_cookie_secure(self) -> bool:
+        # SameSite=None exige Secure ; en local (http) le cookie Lax reste utilisable sans HTTPS.
+        return self.is_production or self.cookie_samesite == "none"
 
     def insecure_defaults(self) -> list[str]:
         problems = []

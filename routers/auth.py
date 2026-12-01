@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 
+from core.auth_cookie import clear_auth_cookie, set_auth_cookie
 from core.deps import CurrentAdmin, DbSession
 from core.rate_limit import check_rate_limit, rate_limit
 from core.security import (
@@ -30,7 +31,7 @@ router = APIRouter(prefix="/api/auth", tags=["Authentification"])
     response_model=Token,
     dependencies=[Depends(rate_limit("login", max_requests=10, window_seconds=60))],
 )
-def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
+def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession, response: Response):
     admin = auth_service.authenticate(db, form.username, form.password)
     if admin is None:
         raise HTTPException(
@@ -42,6 +43,7 @@ def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
         challenge = create_2fa_challenge_token(admin.username, admin.token_version)
         return Token(requires_2fa=True, challenge_token=challenge)
     token, expires_in = create_access_token(admin.username, admin.token_version)
+    set_auth_cookie(response, token, expires_in)
     return Token(access_token=token, expires_in=expires_in, requires_2fa=False)
 
 
@@ -50,7 +52,7 @@ def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
     response_model=Token,
     dependencies=[Depends(rate_limit("verify-2fa", max_requests=5, window_seconds=60))],
 )
-def verify_2fa(payload: TwoFactorVerifyPayload, db: DbSession):
+def verify_2fa(payload: TwoFactorVerifyPayload, db: DbSession, response: Response):
     """Étape 2 de la connexion : valide le code à 6 chiffres et renvoie le vrai token d'accès."""
     decoded = decode_2fa_challenge_token(payload.challenge_token)
     if not decoded:
@@ -63,7 +65,14 @@ def verify_2fa(payload: TwoFactorVerifyPayload, db: DbSession):
     check_rate_limit("verify-2fa-user", username, max_requests=5, window_seconds=300)
     admin = auth_service.verify_2fa_for_username(db, username, token_version, payload.code)
     token, expires_in = create_access_token(admin.username, admin.token_version)
+    set_auth_cookie(response, token, expires_in)
     return Token(access_token=token, expires_in=expires_in, requires_2fa=False)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(response: Response):
+    """Supprime le cookie de session (aucune authentification requise : sans effet si déjà déconnecté)."""
+    clear_auth_cookie(response)
 
 
 @router.get("/me", response_model=AdminRead)
@@ -85,10 +94,11 @@ def change_password(payload: PasswordChange, admin: CurrentAdmin, db: DbSession)
     response_model=Token,
     dependencies=[Depends(rate_limit("username-change", max_requests=5, window_seconds=300))],
 )
-def change_username(payload: UsernameChange, admin: CurrentAdmin, db: DbSession):
+def change_username(payload: UsernameChange, admin: CurrentAdmin, db: DbSession, response: Response):
     """Le token porte l'identifiant : un nouveau token est renvoyé, l'ancien devient invalide."""
     auth_service.change_username(db, admin, payload.current_password, payload.new_username)
     token, expires_in = create_access_token(admin.username, admin.token_version)
+    set_auth_cookie(response, token, expires_in)
     return Token(access_token=token, expires_in=expires_in)
 
 

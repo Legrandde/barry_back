@@ -65,11 +65,17 @@ Le contenu est découpé en deux familles :
 | POST | `/api/public/contact` | Envoyer un message depuis le formulaire de contact (avec anti-spam honeypot) |
 | POST | `/api/public/track` | Enregistrer une visite (`pageview`) ou une action sans cookies |
 
-### Admin (header `Authorization: Bearer <token>`)
+### Admin
+
+Le back-office est authentifié par un **cookie httpOnly** (`barry_admin_session`, posé par `login`,
+`verify-2fa` et `username`), envoyé avec l'en-tête `X-Requested-With` (protection CSRF) depuis une
+origine de `CORS_ORIGINS`. Le header `Authorization: Bearer <token>` reste accepté pour Swagger et les scripts.
+`AUTH_COOKIE_SAMESITE` : `lax` si site et API partagent un domaine, `none` sinon (cookie `Secure; Partitioned`) — `none` par défaut en production.
 
 | Méthode | Route | Description |
 |---|---|---|
 | POST | `/api/auth/login` | Connexion (`username` / `password`) → `access_token` |
+| POST | `/api/auth/logout` | Supprime le cookie de session |
 | GET | `/api/auth/me` | Admin connecté |
 | PUT | `/api/auth/password` | `{ currentPassword, newPassword }` |
 | PUT | `/api/auth/username` | `{ currentPassword, newUsername }` → nouveau token |

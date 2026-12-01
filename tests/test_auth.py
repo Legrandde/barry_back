@@ -221,3 +221,63 @@ def test_safe_url_rejects_obfuscated_javascript(client, auth_headers):
         assert res.status_code == 422, href
     ok = client.patch("/api/admin/sections/hero", json={"ctaHref": "#projets"}, headers=auth_headers)
     assert ok.status_code == 200
+
+
+CSRF = {"X-Requested-With": "XMLHttpRequest"}
+
+
+def test_login_sets_httponly_cookie_session(client):
+    res = client.post("/api/auth/login", data=ADMIN_CREDENTIALS)
+    cookie = res.headers["set-cookie"]
+    assert "barry_admin_session=" in cookie
+    assert "HttpOnly" in cookie
+    assert "Path=/api" in cookie
+    assert "samesite=lax" in cookie.lower()
+
+    # Le cookie suffit, accompagné de l'en-tête anti-CSRF
+    assert client.get("/api/auth/me", headers=CSRF).json()["username"] == "admin"
+
+
+def test_cookie_session_requires_csrf_header_and_allowed_origin(client):
+    client.post("/api/auth/login", data=ADMIN_CREDENTIALS)
+    # Sans l'en-tête (formulaire ou image d'un site tiers), le cookie est ignoré
+    assert client.get("/api/auth/me").status_code == 401
+    assert client.patch("/api/admin/sections/hero", json={"ctaHref": "#x"}).status_code == 401
+    # Origine non autorisée
+    evil = {**CSRF, "Origin": "https://evil.example"}
+    assert client.get("/api/auth/me", headers=evil).status_code == 401
+    # Origine autorisée
+    allowed = {**CSRF, "Origin": "http://localhost:5173"}
+    assert client.get("/api/auth/me", headers=allowed).status_code == 200
+
+
+def test_logout_clears_cookie(client):
+    client.post("/api/auth/login", data=ADMIN_CREDENTIALS)
+    res = client.post("/api/auth/logout", headers=CSRF)
+    assert res.status_code == 204
+    assert 'barry_admin_session=""' in res.headers["set-cookie"] or "Max-Age=0" in res.headers["set-cookie"]
+    assert client.get("/api/auth/me", headers=CSRF).status_code == 401
+
+
+def test_cross_site_cookie_is_secure_and_partitioned(client, monkeypatch):
+    from core.config import settings
+
+    monkeypatch.setattr(settings, "auth_cookie_samesite", "none")
+    cookie = client.post("/api/auth/login", data=ADMIN_CREDENTIALS).headers["set-cookie"]
+    assert "samesite=none" in cookie.lower()
+    assert "Secure" in cookie
+    assert "Partitioned" in cookie
+
+
+def test_cors_allows_credentials_and_csrf_header(client):
+    res = client.options(
+        "/api/auth/me",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "x-requested-with",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers["access-control-allow-credentials"] == "true"
+    assert res.headers["access-control-allow-origin"] == "http://localhost:5173"

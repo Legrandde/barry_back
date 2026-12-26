@@ -2,10 +2,10 @@ from sqlalchemy import JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base
-from models.mixins import OrderedMixin, TimestampMixin
+from models.mixins import OrderedMixin, TimestampMixin, TranslatableMixin
 
 
-class Experience(OrderedMixin, TimestampMixin, Base):
+class Experience(OrderedMixin, TimestampMixin, TranslatableMixin, Base):
     """Étape du parcours professionnel (section « Parcours »)."""
 
     __tablename__ = "experiences"

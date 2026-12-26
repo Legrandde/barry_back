@@ -2,10 +2,10 @@ from sqlalchemy import JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base
-from models.mixins import OrderedMixin, TimestampMixin
+from models.mixins import OrderedMixin, TimestampMixin, TranslatableMixin
 
 
-class Education(OrderedMixin, TimestampMixin, Base):
+class Education(OrderedMixin, TimestampMixin, TranslatableMixin, Base):
     """Diplôme ou formation académique (section « Formation »)."""
 
     __tablename__ = "educations"

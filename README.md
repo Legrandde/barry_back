@@ -59,9 +59,9 @@ Le contenu est découpé en deux familles :
 | Méthode | Route | Description |
 |---|---|---|
 | GET | `/api/health` | Vérification de l'état de l'API |
-| GET | `/api/public/content` | **Tout le contenu publié du portfolio en un seul appel** |
-| GET | `/api/public/sections/{key}` | Une section visible |
-| GET | `/api/public/projects/{slug}` | Un projet publié par son slug |
+| GET | `/api/public/content?lang=en` | **Tout le contenu publié du portfolio en un seul appel** (`lang` optionnel) |
+| GET | `/api/public/sections/{key}?lang=en` | Une section visible |
+| GET | `/api/public/projects/{slug}?lang=en` | Un projet publié par son slug |
 | POST | `/api/public/contact` | Envoyer un message depuis le formulaire de contact (avec anti-spam honeypot) |
 | POST | `/api/public/track` | Enregistrer une visite (`pageview`) ou une action sans cookies |
 
@@ -82,15 +82,36 @@ origine de `CORS_ORIGINS`. Le header `Authorization: Bearer <token>` reste accep
 | GET | `/api/admin/sections` | Toutes les sections |
 | GET / PUT / PATCH | `/api/admin/sections/{key}` | Lire, remplacer, ou modifier certains champs d'une section |
 | GET / PUT | `/api/admin/sections/{key}/visibility` | Lire / basculer la visibilité d'une section (sauf `site` et `theme`) |
+| GET | `/api/admin/sections/{key}/translations` | Traductions de la section : `{ en: {...}, wo: {...}, ff: {...} }` |
+| PUT | `/api/admin/sections/{key}/translations/{lang}` | Remplacer la traduction d'une langue (`en`, `wo`, `ff`) |
 | GET / POST | `/api/admin/{collection}` | Lister (y compris brouillons) / créer |
 | GET / PATCH / DELETE | `/api/admin/{collection}/{id}` | Lire / modifier / supprimer |
 | PUT | `/api/admin/{collection}/reorder` | `{ ids: [...] }` dans le nouvel ordre |
+| GET | `/api/admin/{collection}/{id}/translations` | Traductions d'un élément : `{ en: {...}, wo: {...}, ff: {...} }` |
+| PUT | `/api/admin/{collection}/{id}/translations/{lang}` | Remplacer la traduction d'une langue d'un élément |
 | GET / POST / DELETE | `/api/admin/media` / `/{id}` | Lister / téléverser (`multipart`, champ `file`) / supprimer |
 | GET / PATCH / DELETE | `/api/admin/messages` / `/{id}` | Lister les messages, marquer lu/non lu, supprimer |
 | GET | `/api/admin/messages/unread-count` | Compteur de messages non lus |
 | GET | `/api/admin/analytics/summary?days=30` | Tableau de bord statistiques (sans cookies ni IP stockée) |
 
 `{collection}` : `projects`, `services`, `skill-categories`, `experiences`, `educations`, `testimonials`, `social-links`.
+
+## Contenu multilingue
+
+Le français est la langue de base : c'est le contenu édité par les routes habituelles. Trois langues
+de traduction sont proposées : `en` (anglais), `wo` (wolof) et `ff` (pulaar).
+
+- Chaque section et chaque élément de liste stocke ses traductions dans une colonne `translations`
+  (`{ "en": {...}, "wo": {...}, "ff": {...} }`). Une traduction est une **surcharge partielle**
+  en camelCase, de même forme que le JSON public : seuls les champs traduits sont envoyés.
+- Fusion : objets fusionnés récursivement ; listes fusionnées élément par élément (par index,
+  ex. `{"items": [{}, {"label": "Clients"}]}` traduit le libellé du 2e chiffre clé en gardant sa valeur) ;
+  un champ absent, `null` ou vide retombe sur le français ; les champs inconnus sont ignorés.
+- À l'enregistrement, le contenu traduit est validé avec le schéma de la section ou de l'élément
+  (URL sûres, couleurs, types...) : `422` en cas d'erreur. `id`, `slug`, `position`, `isPublished` et
+  `updatedAt` ne se traduisent pas. Envoyer `{}` supprime la traduction d'une langue.
+- Côté public, `?lang=en|wo|ff` renvoie le contenu traduit (`en-US` est accepté) ; `fr`, une langue
+  inconnue ou l'absence du paramètre renvoient le contenu français.
 
 ## Médias & Compression vidéo
 

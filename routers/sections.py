@@ -13,6 +13,7 @@ from schemas.sections import (
     SectionVisibilityUpdate,
 )
 from services import sections as sections_service
+from services.i18n import TranslationLang
 
 router = APIRouter(
     prefix="/api/admin/sections",
@@ -69,3 +70,20 @@ def get_visibility(key: SectionKey, db: DbSession):
 def set_visibility(key: SectionKey, payload: SectionVisibilityUpdate, db: DbSession):
     """Affiche ou masque une section sur le site, sans toucher à son contenu."""
     return _visibility(sections_service.set_visibility(db, key, payload.is_visible))
+
+
+@router.get("/{key}/translations")
+def get_translations(key: SectionKey, db: DbSession) -> dict[str, dict[str, Any]]:
+    """Traductions de la section par langue (en, wo, ff) ; `{}` si la langue n'est pas encore traduite."""
+    return sections_service.get_translations(db, key)
+
+
+@router.put("/{key}/translations/{lang}")
+def set_translation(
+    key: SectionKey, lang: TranslationLang, override: Annotated[dict[str, Any], Body()], db: DbSession
+) -> dict[str, Any]:
+    """Remplace la traduction d'une langue : surcharge partielle en camelCase, de même forme que le contenu.
+
+    Les champs vides ou absents retombent sur le français ; un objet vide supprime la traduction.
+    """
+    return sections_service.set_translation(db, key, lang, override)

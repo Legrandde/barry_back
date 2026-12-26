@@ -4,10 +4,10 @@ from sqlalchemy import JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base
-from models.mixins import OrderedMixin, TimestampMixin
+from models.mixins import OrderedMixin, TimestampMixin, TranslatableMixin
 
 
-class SkillCategory(OrderedMixin, TimestampMixin, Base):
+class SkillCategory(OrderedMixin, TimestampMixin, TranslatableMixin, Base):
     """Catégorie de compétences techniques (Frontend, Backend, Mobile, Cloud & DevOps, Outils)."""
 
     __tablename__ = "skill_categories"

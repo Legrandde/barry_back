@@ -2,10 +2,10 @@ from sqlalchemy import String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base
-from models.mixins import OrderedMixin, TimestampMixin
+from models.mixins import OrderedMixin, TimestampMixin, TranslatableMixin
 
 
-class ServiceItem(OrderedMixin, TimestampMixin, Base):
+class ServiceItem(OrderedMixin, TimestampMixin, TranslatableMixin, Base):
     """Service proposé dans la section « Services »."""
 
     __tablename__ = "services"

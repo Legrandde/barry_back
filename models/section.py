@@ -4,10 +4,10 @@ from sqlalchemy import JSON, Boolean, String, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base
-from models.mixins import TimestampMixin
+from models.mixins import TimestampMixin, TranslatableMixin
 
 
-class Section(TimestampMixin, Base):
+class Section(TranslatableMixin, TimestampMixin, Base):
     """Bloc de contenu unique du portfolio (bannière, à propos, stats, contact...).
 
     Le contenu est stocké en JSON et validé par le schéma Pydantic correspondant à la clé.

@@ -2,10 +2,10 @@ from sqlalchemy import JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base
-from models.mixins import OrderedMixin, TimestampMixin
+from models.mixins import OrderedMixin, TimestampMixin, TranslatableMixin
 
 
-class Project(OrderedMixin, TimestampMixin, Base):
+class Project(OrderedMixin, TimestampMixin, TranslatableMixin, Base):
     """Réalisation affichée dans la section « Projets » (carte + modale de détail)."""
 
     __tablename__ = "projects"

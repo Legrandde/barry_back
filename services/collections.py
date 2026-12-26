@@ -2,12 +2,15 @@ import re
 import unicodedata
 from typing import Any
 
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from db.base import Base
 from models import Education, Experience, Project, ServiceItem, SkillCategory, SocialLink, Testimonial
+from services import i18n
 from services.exceptions import ConflictError, InvalidDataError, NotFoundError
+from services.i18n import TranslationLang
 
 
 class CollectionService[M: Base]:
@@ -62,6 +65,25 @@ class CollectionService[M: Base]:
             items[item_id].position = position
         db.commit()
         return self.list(db)
+
+    def get_translations(self, db: Session, item_id: int) -> dict[str, dict[str, Any]]:
+        return i18n.all_translations(self.get(db, item_id).translations)
+
+    def set_translation(
+        self,
+        db: Session,
+        item_id: int,
+        lang: TranslationLang,
+        override: dict[str, Any],
+        read_schema: type[BaseModel],
+    ) -> dict[str, Any]:
+        """Enregistre la traduction d'un élément, validée avec son schéma de lecture."""
+        item = self.get(db, item_id)
+        base = read_schema.model_validate(item).model_dump(by_alias=True, mode="json")
+        cleaned = i18n.validated_override(read_schema, base, override, exclude=i18n.NON_TRANSLATABLE_FIELDS)
+        item.translations = i18n.with_translation(item.translations, lang, cleaned)
+        db.commit()
+        return cleaned
 
     def _next_position(self, db: Session) -> int:
         current = db.scalar(select(func.max(self.model.position)))

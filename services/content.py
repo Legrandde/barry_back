@@ -18,16 +18,22 @@ from schemas.service import ServiceRead
 from schemas.skill_category import SkillCategoryRead
 from schemas.social_link import SocialLinkRead
 from schemas.testimonial import TestimonialRead
-from services import collections
+from services import collections, i18n
 from services import sections as sections_service
+from services.i18n import TranslationLang
 
 
-def _section(db: Session, key: SectionKey) -> dict:
-    return sections_service.get_content(db, key).model_dump()
+def _section(db: Session, key: SectionKey, lang: TranslationLang | None) -> dict:
+    return sections_service.get_content(db, key, lang).model_dump()
 
 
-def _published[T](db: Session, service: collections.CollectionService, schema: type[T]) -> list[T]:
-    return [schema.model_validate(item) for item in service.list(db, published_only=True)]
+def _published[T](
+    db: Session, service: collections.CollectionService, schema: type[T], lang: TranslationLang | None
+) -> list[T]:
+    return [
+        i18n.localize(schema.model_validate(item), item.translations, lang)
+        for item in service.list(db, published_only=True)
+    ]
 
 
 def _apply_visitor_localization(
@@ -64,48 +70,54 @@ def _apply_visitor_localization(
     return site, contact, cta
 
 
-def get_site_content(db: Session, *, visitor_country: str | None = None) -> SiteContent:
-    """Assemble tout le contenu publié du portfolio en une seule réponse."""
-    site_data = _section(db, SectionKey.SITE)
-    contact_data = _section(db, SectionKey.CONTACT)
-    cta_data = _section(db, SectionKey.CTA)
+def get_site_content(
+    db: Session, *, visitor_country: str | None = None, lang: TranslationLang | None = None
+) -> SiteContent:
+    """Assemble tout le contenu publié du portfolio en une seule réponse.
+
+    Avec `lang`, chaque section et chaque élément de liste est traduit (repli sur le français
+    pour tout champ non traduit), avant l'adaptation au pays du visiteur.
+    """
+    site_data = _section(db, SectionKey.SITE, lang)
+    contact_data = _section(db, SectionKey.CONTACT, lang)
+    cta_data = _section(db, SectionKey.CTA, lang)
     site_data, contact_data, cta_data = _apply_visitor_localization(site_data, contact_data, cta_data, visitor_country)
 
     return SiteContent(
         visibility=sections_service.visibility_map(db),
-        theme=_section(db, SectionKey.THEME),
+        theme=_section(db, SectionKey.THEME, lang),
         site=site_data,
-        hero=_section(db, SectionKey.HERO),
-        about=_section(db, SectionKey.ABOUT),
+        hero=_section(db, SectionKey.HERO, lang),
+        about=_section(db, SectionKey.ABOUT, lang),
         services=ServicesContent(
-            **_section(db, SectionKey.SERVICES),
-            items=_published(db, collections.services, ServiceRead),
+            **_section(db, SectionKey.SERVICES, lang),
+            items=_published(db, collections.services, ServiceRead, lang),
         ),
         skills=SkillsContent(
-            **_section(db, SectionKey.SKILLS),
-            categories=_published(db, collections.skill_categories, SkillCategoryRead),
+            **_section(db, SectionKey.SKILLS, lang),
+            categories=_published(db, collections.skill_categories, SkillCategoryRead, lang),
         ),
-        stats=_section(db, SectionKey.STATS),
+        stats=_section(db, SectionKey.STATS, lang),
         parcours=ParcoursContent(
-            **_section(db, SectionKey.PARCOURS),
-            items=_published(db, collections.experiences, ExperienceRead),
+            **_section(db, SectionKey.PARCOURS, lang),
+            items=_published(db, collections.experiences, ExperienceRead, lang),
         ),
         formation=FormationContent(
-            **_section(db, SectionKey.FORMATION),
-            items=_published(db, collections.educations, EducationRead),
+            **_section(db, SectionKey.FORMATION, lang),
+            items=_published(db, collections.educations, EducationRead, lang),
         ),
-        process=_section(db, SectionKey.PROCESS),
+        process=_section(db, SectionKey.PROCESS, lang),
         projects=ProjectsContent(
-            **_section(db, SectionKey.PROJECTS),
-            items=_published(db, collections.projects, ProjectRead),
+            **_section(db, SectionKey.PROJECTS, lang),
+            items=_published(db, collections.projects, ProjectRead, lang),
         ),
         testimonials=TestimonialsContent(
-            **_section(db, SectionKey.TESTIMONIALS),
-            items=_published(db, collections.testimonials, TestimonialRead),
+            **_section(db, SectionKey.TESTIMONIALS, lang),
+            items=_published(db, collections.testimonials, TestimonialRead, lang),
         ),
         contact=ContactContent(
             **contact_data,
-            socials=_published(db, collections.social_links, SocialLinkRead),
+            socials=_published(db, collections.social_links, SocialLinkRead, lang),
         ),
         cta=cta_data,
     )

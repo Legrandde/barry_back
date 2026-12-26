@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
+from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Integer
+from sqlalchemy import JSON, Boolean, DateTime, Integer, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -18,3 +19,13 @@ class OrderedMixin:
 
     position: Mapped[int] = mapped_column(Integer, default=0, index=True)
     is_published: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class TranslatableMixin:
+    """Traductions du contenu (le français est la langue de base).
+
+    Forme : {"en": {...}, "wo": {...}, "ff": {...}}, chaque traduction étant une surcharge
+    partielle en camelCase, de même forme que le JSON public.
+    """
+
+    translations: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default=text("'{}'"))

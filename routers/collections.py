@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, status
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Body, Depends, status
 
 from core.deps import DbSession, get_current_admin
 from schemas.base import CamelModel, ReorderRequest
@@ -11,6 +13,7 @@ from schemas.social_link import SocialLinkCreate, SocialLinkRead, SocialLinkUpda
 from schemas.testimonial import TestimonialCreate, TestimonialRead, TestimonialUpdate
 from services import collections
 from services.collections import CollectionService
+from services.i18n import TranslationLang
 
 
 def build_collection_router(
@@ -42,6 +45,18 @@ def build_collection_router(
     def reorder_items(payload: ReorderRequest, db: DbSession):
         """Envoie tous les identifiants dans le nouvel ordre souhaité."""
         return service.reorder(db, payload.ids)
+
+    @router.get("/{item_id}/translations")
+    def get_translations(item_id: int, db: DbSession) -> dict[str, dict[str, Any]]:
+        """Traductions de l'élément par langue (en, wo, ff) ; `{}` si la langue n'est pas encore traduite."""
+        return service.get_translations(db, item_id)
+
+    @router.put("/{item_id}/translations/{lang}")
+    def set_translation(
+        item_id: int, lang: TranslationLang, override: Annotated[dict[str, Any], Body()], db: DbSession
+    ) -> dict[str, Any]:
+        """Remplace la traduction d'une langue (surcharge partielle en camelCase ; `{}` la supprime)."""
+        return service.set_translation(db, item_id, lang, override, read_schema)
 
     @router.get("/{item_id}", response_model=read_schema)
     def get_item(item_id: int, db: DbSession):

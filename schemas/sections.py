@@ -55,6 +55,10 @@ class SiteSection(CamelModel):
     )
     footer_description: LongText
     footer_tagline: ShortText
+    experience: Literal["classic", "tour"] = Field(
+        "tour",
+        description="Présentation du site : visite virtuelle 3D (tour) ou page classique (classic)",
+    )
 
 
 # Polices proposées
@@ -95,7 +99,7 @@ class ThemeSection(CamelModel):
     body_font: BodyFont = "Satoshi"
 
 
-HeroLayout = Literal["classic", "centered", "editorial", "poster", "minimal"]
+HeroLayout = Literal["classic", "centered", "editorial", "poster", "minimal", "gallery"]
 
 
 class HeroSection(CamelModel):

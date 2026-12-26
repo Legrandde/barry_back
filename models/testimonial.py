@@ -2,10 +2,10 @@ from sqlalchemy import Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base
-from models.mixins import OrderedMixin, TimestampMixin
+from models.mixins import OrderedMixin, TimestampMixin, TranslatableMixin
 
 
-class Testimonial(OrderedMixin, TimestampMixin, Base):
+class Testimonial(OrderedMixin, TimestampMixin, TranslatableMixin, Base):
     """Témoignage client (section « Témoignages »)."""
 
     __tablename__ = "testimonials"
